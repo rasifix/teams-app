@@ -763,6 +763,10 @@
       "showAllTeams": "Show all teams",
       "removePlayerTitle": "Why is this player leaving the team?",
       "addTeam": "Add team",
+      "removeTeam": "Remove {{name}}",
+      "removeTeamTitle": "Remove tournament team?",
+      "removeTeamMessage": "Remove {{name}} from this tournament? Its player assignments and team details will be deleted.",
+      "removeTeamConfirm": "Remove team",
       "cancelled": "Cancelled",
       "cancelledReadOnly": "This Activity is cancelled and read-only.",
       "cancelActivity": "Cancel",
@@ -822,6 +826,7 @@
     },
     "teamDetail": {
       "teamNotFound": "Team not found",
+      "teamActions": "Team actions",
       "switchTeam": "Switch team",
       "assignToMe": "Assign to me",
       "shirtSetLabel": "Shirt Set",

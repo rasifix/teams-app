@@ -11,7 +11,7 @@ Match/Tournament schedule data, cancellation status, and RSVP response.
 | Members and identity fields | Read-only synchronized copy | Local planning fields only |
 | Match/Tournament existence and schedule | Read-only synchronized copy | No local create/delete/schedule edit |
 | RSVP response | Read-only synchronized copy | Decline reason may be edited locally |
-| Selection and Teams | Not provided | Source of truth |
+| Selection and Teams | Not provided | Source of truth, including Tournament Team count and membership |
 | Formations and Match Plans | Not provided | Source of truth for Matches |
 | Shirts and shirt assignments | Not provided | Source of truth |
 | Attendance | Not provided | Source of truth |

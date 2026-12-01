@@ -764,6 +764,10 @@
       "showAllTeams": "Alle Teams anzeigen",
       "removePlayerTitle": "Warum verlässt dieser Spieler das Team?",
       "addTeam": "Team hinzufügen",
+      "removeTeam": "{{name}} entfernen",
+      "removeTeamTitle": "Turnier-Team entfernen?",
+      "removeTeamMessage": "{{name}} aus diesem Turnier entfernen? Spielerzuweisungen und Teamdetails werden gelöscht.",
+      "removeTeamConfirm": "Team entfernen",
       "cancelled": "Abgesagt",
       "cancelledReadOnly": "Diese Aktivität ist abgesagt und schreibgeschützt.",
       "cancelActivity": "Absagen",
@@ -823,6 +827,7 @@
     },
     "teamDetail": {
       "teamNotFound": "Team nicht gefunden",
+      "teamActions": "Team-Aktionen",
       "switchTeam": "Team wechseln",
       "assignToMe": "Mir zuweisen",
       "shirtSetLabel": "Trikotsatz",

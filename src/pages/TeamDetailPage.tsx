@@ -1,9 +1,9 @@
 import { useParams, useNavigate } from 'react-router-dom';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../hooks/useAuth';
 import { useActivities, usePlayers, useTrainers, useShirtSets, useMatchPlanning } from '../store';
-import { Alert, Button, Cluster, ContentGrid, EmptyState, Field, Page, PageActions, PageHeader, PageHeaderContent, PageTitle, PageToolbar, Select } from '../components/ui';
+import { Alert, Button, Cluster, ContentGrid, EmptyState, Field, IconButton, MenuDivider, MenuItem, MenuItemTitle, MenuSurface, Page, PageActions, PageHeader, PageHeaderContent, PageTitle, PageToolbar, Select } from '../components/ui';
 import Strength from '../components/Strength';
 import SelectionRemovalDialog from '../components/SelectionRemovalDialog';
 import EditTeamModal from '../components/EditTeamModal';
@@ -17,12 +17,17 @@ import { selectActivitySelectionChanges, selectSelectionEditState } from '../sto
 import type { SelectionRemovalReason } from '../types';
 import TeamPropertiesSection from '../components/teamDetail/TeamPropertiesSection';
 import TeamRosterSection from '../components/teamDetail/TeamRosterSection';
+import ConfirmDialog from '../components/ConfirmDialog';
+import { canAccessRestrictedManagement } from '../utils/permissions';
+import { useSquad } from '../store/useStore';
+import { selectActivityPhase } from '../store/selectors/activityLifecycleSelectors';
 
 export default function TeamDetailPage() {
   const { t } = useTranslation();
   const { eventId, teamId } = useParams<{ eventId: string; teamId: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const squad = useSquad();
   
   const { getActivityById, executeActivityIntent } = useActivities();
   const { players } = usePlayers();
@@ -36,6 +41,9 @@ export default function TeamDetailPage() {
   const [isResponsibleModalOpen, setIsResponsibleModalOpen] = useState(false);
   const [isAssignShirtsModalOpen, setIsAssignShirtsModalOpen] = useState(false);
   const [isAssignFormationModalOpen, setIsAssignFormationModalOpen] = useState(false);
+  const [isTeamMenuOpen, setIsTeamMenuOpen] = useState(false);
+  const [isRemoveTeamOpen, setIsRemoveTeamOpen] = useState(false);
+  const teamMenuRef = useRef<HTMLDivElement>(null);
   
   const event = eventId ? getActivityById(eventId) : null;
   const team = event?.teams.find(t => t.id === teamId);
@@ -44,6 +52,7 @@ export default function TeamDetailPage() {
     ? selectTeamResponsiblePeople(team.responsiblePersonId, trainers, players)
     : [];
   const currentTrainer = selectTrainerForUser(user, trainers);
+  const canManage = canAccessRestrictedManagement(user, { squad, trainers });
   const shirtSet = team?.shirtSetId ? shirtSets.find(s => s.id === team.shirtSetId) : null;
   const selectedPlayers = team ? selectTeamPlayersByName(team, players) : [];
   const selectionEditState = event ? selectSelectionEditState(event) : null;
@@ -58,6 +67,23 @@ export default function TeamDetailPage() {
 
     return getUsedShirtNumbersBySetId(event.teams, team.id);
   }, [event, team]);
+
+  useEffect(() => {
+    if (!isTeamMenuOpen) return;
+    const handlePointerDown = (pointerEvent: PointerEvent) => {
+      if (!teamMenuRef.current?.contains(pointerEvent.target as Node)) setIsTeamMenuOpen(false);
+    };
+    const handleKeyDown = (keyboardEvent: KeyboardEvent) => {
+      if (keyboardEvent.key === 'Escape') setIsTeamMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    teamMenuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isTeamMenuOpen]);
   
   const handleRemovePlayer = async () => {
     if (!event || !eventId || !team || !playerToRemove || !selectionEditState?.canEdit) return;
@@ -93,6 +119,13 @@ export default function TeamDetailPage() {
     } });
     setIsEditTeamModalOpen(false);
   };
+
+  const handleRemoveTeam = async () => {
+    if (!eventId || !team) return;
+    const removed = await executeActivityIntent(eventId, { type: 'removeTeam', teamId: team.id });
+    setIsRemoveTeamOpen(false);
+    if (removed) navigate(`/activities/${eventId}`);
+  };
   
   const handleAssignResponsiblePerson = async (responsiblePersonId: string | undefined) => {
     if (!event || !eventId || !team) return;
@@ -117,6 +150,8 @@ export default function TeamDetailPage() {
   
   const playerToRemoveData = playerToRemove ? players.find(p => p.id === playerToRemove) : null;
   const isCancelled = event.status === 'cancelled';
+  const canRemoveTeam = canManage && event.kind === 'tournament' && !isCancelled
+    && selectActivityPhase(event) === 'planning' && event.teams.length > 1;
   
   return (
     <Page>
@@ -128,14 +163,27 @@ export default function TeamDetailPage() {
           >
             ← {t('common.actions.back')}
           </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setIsEditTeamModalOpen(true)}
-            disabled={isCancelled}
-          >
-            {t('common.actions.edit')}
-          </Button>
+          <div className="ui-menu-anchor" ref={teamMenuRef}>
+            <IconButton
+              label={t('page.teamDetail.teamActions')}
+              aria-haspopup="menu"
+              aria-expanded={isTeamMenuOpen}
+              onClick={() => setIsTeamMenuOpen((open) => !open)}
+            >
+              <svg className="icon-sm" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="5" r="1.75" />
+                <circle cx="12" cy="12" r="1.75" />
+                <circle cx="12" cy="19" r="1.75" />
+              </svg>
+            </IconButton>
+            {isTeamMenuOpen && <MenuSurface role="menu">
+              <MenuItem disabled={isCancelled} onClick={() => { setIsTeamMenuOpen(false); setIsEditTeamModalOpen(true); }}><MenuItemTitle>{t('common.actions.edit')}</MenuItemTitle></MenuItem>
+              {canRemoveTeam && <>
+                <MenuDivider />
+                <MenuItem className="ui-menu__item--danger" onClick={() => { setIsTeamMenuOpen(false); setIsRemoveTeamOpen(true); }}><MenuItemTitle>{t('page.eventDetail.removeTeamConfirm')}</MenuItemTitle></MenuItem>
+              </>}
+            </MenuSurface>}
+          </div>
       </PageToolbar>
       <PageHeader>
           <PageHeaderContent>
@@ -195,6 +243,16 @@ export default function TeamDetailPage() {
         onReasonChange={setRemovalReason}
         onConfirm={handleRemovePlayer}
         onCancel={() => { setPlayerToRemove(null); setRemovalReason(''); }}
+      />
+      <ConfirmDialog
+        isOpen={isRemoveTeamOpen}
+        title={t('page.eventDetail.removeTeamTitle')}
+        message={t('page.eventDetail.removeTeamMessage', { name: team.name })}
+        confirmText={t('page.eventDetail.removeTeamConfirm')}
+        cancelText={t('common.actions.cancel')}
+        onConfirm={() => void handleRemoveTeam()}
+        onCancel={() => setIsRemoveTeamOpen(false)}
+        confirmButtonColor="red"
       />
       
       {team && (

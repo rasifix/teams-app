@@ -17,6 +17,7 @@ export type ActivityIntent =
   | { type: 'selectionSent' }
   | { type: 'invitationResponse'; playerId: string; update: Pick<ActivityInvitation, 'response' | 'declineReason'> }
   | { type: 'addTeam'; team: Pick<Team, 'id' | 'name'> & Partial<Pick<Team, 'strength' | 'startTime'>> }
+  | { type: 'removeTeam'; teamId: string }
   | { type: 'teamDetails'; teamId: string; changes: TeamDetailsPatch }
   | { type: 'responsiblePerson'; teamId: string; responsiblePersonId: string | null }
   | { type: 'formation'; teamId: string; formationId: string | null }
@@ -30,7 +31,7 @@ export type ActivityIntent =
 const revisions = new Map<string, string>();
 const cacheKey = (squadId: string, activityId: string) => `${squadId}:${activityId}`;
 
-function endpointFor(activityId: string, intent: ActivityIntent): { path: string; method: string; body?: unknown } {
+function endpointFor(activityId: string, intent: Exclude<ActivityIntent, { type: 'removeTeam' }>): { path: string; method: string; body?: unknown } {
   const base = `/activities/${encodeURIComponent(activityId)}`;
   switch (intent.type) {
     case 'status': return { path: `${base}/status`, method: 'PUT', body: { status: intent.status } };
@@ -52,6 +53,23 @@ function endpointFor(activityId: string, intent: ActivityIntent): { path: string
 
 export async function writeActivityIntent(squadId: string, activityId: string, intent: ActivityIntent): Promise<Activity> {
   const key = cacheKey(squadId, activityId);
+  if (intent.type === 'removeTeam') {
+    const current = await apiClient.requestWithMetadata<Activity>(apiClient.getSquadEndpoint(squadId, `/activities/${encodeURIComponent(activityId)}`));
+    const team = current.data.teams.find((entry) => entry.id === intent.teamId);
+    if (!team) throw new Error('Team not found');
+    if (current.data.kind !== 'tournament' || current.data.teams.length <= 1) throw new Error('A tournament must have at least one team');
+    await apiClient.request(apiClient.getSquadEndpoint(squadId, `/activities/${encodeURIComponent(activityId)}/teams`), {
+      method: 'PUT',
+      headers: {
+        ...(current.headers.get('ETag') ? { 'If-Match': current.headers.get('ETag')! } : {}),
+        'Idempotency-Key': crypto.randomUUID(),
+      },
+      body: JSON.stringify({ teams: current.data.teams.filter((entry) => entry.id !== intent.teamId) }),
+    });
+    const updated = await apiClient.requestWithMetadata<Activity>(apiClient.getSquadEndpoint(squadId, `/activities/${encodeURIComponent(activityId)}`));
+    rememberActivityRevision(squadId, activityId, updated.headers.get('ETag'));
+    return updated.data;
+  }
   if (!revisions.has(key)) {
     const initial = await apiClient.requestWithMetadata<Activity>(apiClient.getSquadEndpoint(squadId, `/activities/${encodeURIComponent(activityId)}`));
     rememberActivityRevision(squadId, activityId, initial.headers.get('ETag'));

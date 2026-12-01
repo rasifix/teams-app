@@ -2,6 +2,8 @@
 
 This specification defines the durable presentation-layer requirements. Business logic, routes, selectors, translations, services, and API contracts remain independent of presentation changes.
 
+Page structure is documented in the [UI page specs index](ui-pages/README.md), with reusable shell and layout blocks in [shared UI layouts](ui-layouts.md).
+
 ## Direction
 
 - Evolve the orange/slate identity with clear hierarchy and restrained decoration.

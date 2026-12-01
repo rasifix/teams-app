@@ -731,6 +731,11 @@ paths:
       operationId: updateGroupActivityTeams
       deprecated: true
       summary: Replace teams for an activity
+      description: >-
+        Legacy replacement operation. The client currently uses this operation
+        to remove a Tournament Team by submitting the remaining Team list. The
+        replacement must retain at least one Team for a Tournament and exactly
+        one Team for a Match. Prefer command endpoints for new integrations.
       tags:
         - Activities
       security:
@@ -746,6 +751,8 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/ActivityIfMatch'
+        - $ref: '#/components/parameters/ActivityIdempotencyKey'
       requestBody:
         required: true
         content:
